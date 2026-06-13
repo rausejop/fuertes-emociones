@@ -22,19 +22,42 @@ con un **secuenciador de bloques low-code** que exporta a Sonic Pi.
 ---
 
 ## Tabla de contenidos
-1. [Qué es](#qué-es)
-2. [Canciones incluidas](#canciones-incluidas)
-3. [Instalación](#instalación)
-4. [Cómo ejecutarlo](#cómo-ejecutarlo)
-5. [Distribuible de escritorio (.exe)](#distribuible-de-escritorio-exe)
-6. [Funcionalidades](#funcionalidades)
-7. [Requisitos (REQ-F / REQ-NF)](#requisitos)
-8. [Tech stack](#tech-stack)
-9. [Cómo funciona por dentro](#cómo-funciona-por-dentro)
-10. [Skills del agente](#skills-del-agente)
-11. [Estructura del proyecto](#estructura-del-proyecto)
-12. [Comandos de desarrollo](#comandos-de-desarrollo)
-13. [Hoja de ruta](#hoja-de-ruta)
+1. [Descarga rápida](#descarga-rápida)
+2. [Qué es](#qué-es)
+3. [Canciones incluidas](#canciones-incluidas)
+4. [Instalación](#instalación)
+5. [Cómo ejecutarlo](#cómo-ejecutarlo)
+6. [Distribuible de escritorio (.exe)](#distribuible-de-escritorio-exe)
+7. [Funcionalidades](#funcionalidades)
+8. [Requisitos (REQ-F / REQ-NF)](#requisitos)
+9. [Tech stack](#tech-stack)
+10. [Cómo funciona por dentro](#cómo-funciona-por-dentro)
+11. [Skills del agente](#skills-del-agente)
+12. [Estructura del proyecto](#estructura-del-proyecto)
+13. [Comandos de desarrollo](#comandos-de-desarrollo)
+14. [Hoja de ruta](#hoja-de-ruta)
+
+---
+
+## Descarga rápida
+
+¿Solo quieres **usar la aplicación** (sin instalar nada de desarrollo)? Descarga
+el ejecutable de Windows desde la última *release*:
+
+### ➡️ [Descargar la última versión (Releases)](../../releases/latest)
+
+1. Descarga **`FuertesEmociones.zip`** del apartado *Assets* de la release.
+2. Descomprímelo donde quieras.
+3. Ejecuta **`FuertesEmociones.exe`**.
+
+Incluye las 4 canciones ya procesadas; funciona **sin internet** y **sin claves
+ni cuentas**. Requiere Windows 10/11 (el componente *WebView2* viene de serie en
+Windows 11; si falta, la app abre el navegador del sistema). Para **procesar
+canciones nuevas** desde una URL necesitas el entorno de desarrollo
+(ver [Instalación](#instalación)).
+
+> Nota: el `.zip` se publica como *asset* de la release, no dentro del repositorio
+> (el audio no se versiona). Para generarlo tú mismo: `uv run python scripts/build_dist.py`.
 
 ---
 
