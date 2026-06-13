@@ -1,0 +1,162 @@
+# ESPECIFICACIÓN DEL PROYECTO: VISUALIZADOR MUSICAL 3D REACTIVO (JSON-LD)
+# Optimizado para Claude Code — Modelo principal: Fable 5 · Fallback: Opus 4.8
+
+## 0. MODELO, COSTES Y RESTRICCIÓN DE PAGO (OBLIGATORIO)
+* **Modelo de trabajo:** Fable 5 como modelo principal en Claude Code; si no está disponible o se agota la cuota, continuar con Opus 4.8. La selección se hace con `/model` dentro de Claude Code — **nunca** mediante API keys.
+* **PROHIBIDO TODO COSTE ADICIONAL:** Este proyecto se desarrolla y se ejecuta exclusivamente con la suscripción de Claude Code ya pagada. Queda prohibido:
+  * Llamar a cualquier API de pago (Anthropic API directa, OpenAI, servicios de separación de audio en la nube, TTS, etc.).
+  * Introducir dependencias que requieran claves de API, registro o cuotas.
+  * Servicios cloud de cualquier tipo. Todo el procesamiento (descarga, separación de stems, pitch tracking, renderizado) es **100% local y open source**.
+* **Verificación:** ninguna parte del código debe leer variables de entorno tipo `*_API_KEY`. Si una funcionalidad solo es viable con un servicio de pago, se documenta como NO-GOAL y se omite.
+
+---
+
+## 1. INTEGRACIÓN CON CLAUDE CODE (skills, memoria, flujo de trabajo)
+* **Memoria de proyecto:** mantener un `CLAUDE.md` en la raíz con: comandos de build/test, decisiones de arquitectura tomadas, y estado actual de los hitos (M0–M5 de la sección 9). Actualizarlo al cerrar cada hito.
+* **Skills persistentes:** cuando un flujo reutilizable funcione correctamente (pipeline de separación de audio, pitch tracking, motor de grafo JSON-LD), encapsularlo como skill en:
+  * **Ruta:** `.claude/skills/<nombre-skill>/SKILL.md`
+  * **Formato real de Claude Code:** Markdown con frontmatter YAML que contenga `name` y `description` (la descripción indica cuándo usar la skill). El cuerpo documenta contexto, implementación y ejemplo de uso. Scripts auxiliares van como ficheros adjuntos en el mismo directorio de la skill.
+* **Flujo de trabajo del agente:**
+  1. Trabajar por hitos (sección 9), nunca intentar generar la aplicación completa de una vez.
+  2. Antes de cada hito, repasar esta especificación y el `CLAUDE.md`; al terminar, ejecutar los tests del hito y registrar el resultado.
+  3. Cambios grandes de arquitectura: proponer primero en modo plan; no improvisar desviaciones de la pila técnica de la sección 4.
+
+---
+
+## 2. MATRIZ DE TRAZABILIDAD CON CRITERIOS DE ACEPTACIÓN
+Cada fichero, función y test referencia su ID de requisito (en docstring o comentario de cabecera). Un requisito se considera cumplido solo si su criterio de aceptación es verificable con un test o una medición.
+
+### Requisitos funcionales
+* **`REQ-F-01 (Separación de Audio):`** Desde una URL de entrada (descarga con `yt-dlp`), extraer pistas independientes con Demucs local (modelo `htdemucs_6s`, 6 stems: voz, guitarra, bajo, batería, piano, otros). La séptima pista lógica ("vientos") se deriva de "otros" mediante filtrado espectral heurístico y se documenta como best-effort.
+  *Aceptación:* dado un audio de prueba, se generan 7 ficheros WAV no vacíos, suma de stems ≈ mezcla original (tolerancia documentada).
+* **`REQ-F-02 (Sincronización de Letras):`** Renderizado de letra en tiempo real con marcas de tiempo (alineación local; sin servicios externos).
+  *Aceptación:* desfase letra–audio ≤ 200 ms en el material de prueba.
+* **`REQ-F-03 (Partitura de Melodía):`** Partitura dinámica en clave de Sol generada desde pitch tracking local (librosa / basic-pitch).
+  *Aceptación:* las notas renderizadas coinciden con el pitch detectado en los tests de referencia.
+* **`REQ-F-04 (Guitarra 3D):`** Modelo 3D de guitarra eléctrica que resalta traste y cuerda activos en tiempo real.
+* **`REQ-F-05 (Bajo 3D y Acordes):`** Modelo 3D de bajo que resalta variaciones de acordes (A–G y alteraciones).
+* **`REQ-F-06 (Batería 3D):`** Batería 3D animada según la pista de percusión, con partitura rítmica integrada.
+* **`REQ-F-07 (Piano 3D):`** Teclado 3D que resalta las teclas activas sincronizadas con la pista de piano.
+* **`REQ-F-08 (Vientos 3D):`** Módulos 3D de viento que reaccionan visualmente a su pista derivada (best-effort, ver REQ-F-01).
+  *Aceptación común REQ-F-04 a F-08:* el resaltado visual corresponde al evento de nota detectado con desfase ≤ 1 frame (16,7 ms) respecto al reloj de audio.
+* **`REQ-F-09 (Escenario y Cámara 3D):`** Escena de banda de rock en escenario, con animación y movimiento sincronizados al ritmo global (beat tracking local).
+* **`REQ-F-10 (Controles Globales de UI):`** Botones explícitos: Importar Configuración, Exportar Configuración, conmutador de idioma ES/EN y conmutador de tema Oscuro/Claro.
+  *Aceptación:* test E2E que pulsa cada control y verifica el cambio de estado correspondiente.
+
+### Requisitos no funcionales
+* **`REQ-NF-01 (JSON-LD):`** El 100% del estado interno (configuración, tracking, notación, estado de instrumentos) usa nodos JSON-LD con `@context`, `@type` y `@id` válidos.
+  *Aceptación:* validación automática del grafo con RDFLib en los tests.
+* **`REQ-NF-02 (CRUD reactivo en tiempo real):`** CRUD completo de variables desde la UI. Editar un parámetro recalcula los nodos dependientes (tracking, transformaciones 3D, partituras, interpolaciones) **dentro del presupuesto de un frame (< 16 ms)**, sin pausar la reproducción ni bloquear el hilo de audio.
+  *Aceptación:* benchmark que mide latencia edición→propagación; p95 < 16 ms.
+* **`REQ-NF-03 (Rendimiento en escritorio):`** Windows 11, mínimo estable de 60 FPS y latencia de audio < 20 ms (WASAPI).
+  *Aceptación:* `test_performance_bench.py` registra FPS y latencia durante 60 s de reproducción.
+
+---
+
+## 3. RESUMEN FUNCIONAL (SPECS)
+Aplicación de escritorio que recibe una URL, descarga la pista, aísla sus componentes musicales en local, mapea todos los metadatos a nodos JSON-LD unificados y controla una escena 3D de escenario altamente sincronizada. La UI permite cambiar cualquier variable en tiempo real mediante CRUD granular, propagando los cambios en caliente a todo el sistema visual y sonoro sin reiniciar la app.
+
+### NO-GOALS (fuera de alcance)
+* Servicios cloud o APIs de pago de cualquier tipo (ver sección 0).
+* Streaming multi-canción o playlists (una pista por sesión).
+* Exportación de vídeo renderizado.
+
+---
+
+## 4. ENTORNO Y PILA TECNOLÓGICA
+No inyectar dependencias fuera de esta lista sin proponerlo antes:
+
+* **Lenguaje backend:** Python **3.12.x** (fijado por compatibilidad con PyTorch/Demucs; NO usar 3.13+ hasta que PyTorch lo soporte oficialmente en Windows). Tipado estricto y pattern matching donde aporte claridad.
+* **SO objetivo:** Windows 11 (rutas nativas con `pathlib`, audio de baja latencia vía WASAPI con `sounddevice`).
+* **Backend / motor de sincronización:** FastAPI (servidor local) + WebSockets para push de estado · `yt-dlp` (descarga) · Demucs `htdemucs_6s` (stems, CPU o GPU local) · librosa + basic-pitch (pitch/beat tracking) · RDFLib (semántica JSON-LD).
+* **Frontend / capa 3D:** Three.js dentro de `pywebview` (contenedor de escritorio nativo, WebView2 en Windows 11). Skinning de mallas, iluminación y texturas según REQ-F-04…F-09.
+* **Gestión de dependencias:** `pyproject.toml` + lockfile (`uv` o `pip-tools`). Todas las dependencias open source y sin clave de API.
+
+---
+
+## 5. DATOS ENLAZADOS (JSON-LD) E HIPERREACTIVIDAD DE ESTADO
+* **Todo es un nodo:** cada variable de configuración, coordenada de tracking, notación musical y estado de instrumento se declara en JSON-LD con `@context`, `@type` y `@id` válidos.
+* **Interconectividad:** los grafos se monitorizan con proxies reactivos / observadores de eventos en backend y frontend; el backend es la fuente de verdad y el frontend recibe deltas por WebSocket.
+* **Recálculo en tiempo real:** al editar una variable vía CRUD, el sistema recalcula los nodos dependientes en toda la línea de tiempo dentro del presupuesto de frame (REQ-NF-02), sin pausar la reproducción ni el hilo de audio.
+
+---
+
+## 6. ESPECIFICACIONES DE UI
+* **Paneles CRUD granulares:** cada parámetro rastreado (velocidades de instrumentos, esquemas de color, rutas de cámara, offsets de sincronización) tiene componentes visibles de Crear, Leer, Actualizar y Borrar.
+* **Importar Configuración:** restaura todo el ecosistema de estado desde un único fichero JSON-LD.
+* **Exportar Configuración:** vuelca estado actual, análisis de pistas y modificaciones de runtime a un documento `.jsonld`.
+* **Conmutador de Idioma (ES/EN):** alterna fluidamente reindexando las etiquetas desde el mapa de contexto JSON-LD activo.
+* **Conmutador de Tema (Oscuro/Claro):** cambia estilos de la app y los mapas de entorno/iluminación de Three.js dinámicamente.
+
+---
+
+## 7. ESTÁNDARES DE CÓDIGO
+* PEP 8, PEP 257 (docstrings estilo Google) y tipado estricto PEP 484/526. Linting con `ruff` y chequeo de tipos con `mypy --strict`.
+* **Etiquetas de trazabilidad** en cada clase y función pública:
+  ```python
+  def update_variable_node(node_id: str, payload: dict) -> bool:
+      """Actualiza un nodo de estado vía CRUD y dispara el recálculo en cascada.
+
+      Trazabilidad: REQ-NF-02, REQ-NF-01
+      """
+  ```
+* JavaScript del frontend: ES modules, sin frameworks adicionales (Three.js puro + helpers propios).
+
+---
+
+## 8. ESTRUCTURA DEL PROYECTO
+```
+├── CLAUDE.md                  # Memoria de proyecto: comandos, decisiones, estado de hitos
+├── .claude/
+│   └── skills/                # Skills persistentes (formato SKILL.md, ver sección 1)
+│       ├── audio-separator/SKILL.md
+│       └── jsonld-graph-engine/SKILL.md
+├── specs/
+│   ├── functional_specs.md    # REQ-F-01 … REQ-F-10
+│   └── non_functional_specs.md# REQ-NF-01 … REQ-NF-03
+├── pyproject.toml
+├── src/
+│   ├── __init__.py
+│   ├── main.py                # Orquestador principal (arranque pywebview + FastAPI)
+│   ├── core/
+│   │   ├── graph_engine.py    # [REQ-NF-01, REQ-NF-02] Estado JSON-LD y CRUD reactivo
+│   │   └── io_manager.py      # [REQ-F-10] Importación/Exportación de configuración
+│   ├── audio/
+│   │   ├── extractor.py       # [REQ-F-01] Descarga (yt-dlp) + stems (Demucs)
+│   │   └── tracking.py        # [REQ-F-02, REQ-F-03] Pitch/beat tracking y letras
+│   └── render/
+│       ├── app_context.js     # [REQ-F-10] Tema (Oscuro/Claro) e idioma (ES/EN)
+│       ├── scene_manager.js   # [REQ-F-09] Escena 3D, escenario y cámara
+│       └── instruments/       # [REQ-F-04 … REQ-F-08] Controladores Three.js por instrumento
+├── tests/
+│   ├── test_graph_reactivity.py   # [REQ-NF-01, REQ-NF-02]
+│   ├── test_audio_pipeline.py     # [REQ-F-01]
+│   └── test_performance_bench.py  # [REQ-NF-03]
+└── compliance_report.py       # Compila la matriz de trazabilidad escaneando docstrings
+```
+
+---
+
+## 9. PLAN DE HITOS (orden de implementación obligatorio)
+Cada hito termina con sus tests en verde antes de empezar el siguiente. Actualizar `CLAUDE.md` al cierre de cada uno.
+
+* **M0 — Esqueleto:** estructura de directorios, `pyproject.toml`, app pywebview vacía que arranca, FastAPI local, CI de tests (`pytest`).
+* **M1 — Audio:** descarga por URL + separación de stems + derivación de "vientos" (REQ-F-01). Tests con un audio corto de fixture.
+* **M2 — Motor JSON-LD:** grafo de estado, CRUD, validación RDFLib, import/export (REQ-NF-01, REQ-NF-02 funcional, REQ-F-10 parcial).
+* **M3 — Tracking:** pitch/beat/letras y partituras (REQ-F-02, REQ-F-03).
+* **M4 — Escena 3D:** instrumentos y escenario sincronizados (REQ-F-04 … REQ-F-09).
+* **M5 — UI completa y rendimiento:** paneles CRUD, conmutadores, benchmark 60 FPS / <20 ms (REQ-F-10, REQ-NF-02 latencia, REQ-NF-03).
+
+---
+
+## 10. REQUISITOS DE SALIDA Y VERIFICACIÓN
+* **Código completo por hito:** dentro del hito en curso no se dejan `# TODO` ni stubs; lo no implementado aún pertenece a hitos posteriores y se declara en `CLAUDE.md`.
+* **Manejo explícito de fallos:** rutas de contingencia para errores de red en la descarga, esquemas JSON-LD corruptos y pérdida de contexto WebGL (reinicialización de escena sin perder estado).
+* **Validación:** cada requisito funcional tiene al menos un test asertivo que registra métricas en logs como evidencia para `compliance_report.py`.
+* **Comandos de verificación estándar** (documentados también en `CLAUDE.md`):
+  ```
+  pytest -q                      # suite completa
+  ruff check src tests           # lint
+  mypy --strict src              # tipos
+  python compliance_report.py    # matriz de trazabilidad
+  ```

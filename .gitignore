@@ -1,0 +1,40 @@
+# === Entorno y artefactos de Python ===
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# === Build del distribuible (PyInstaller) ===
+build/
+dist/
+*.manifest
+
+# === Biblioteca de canciones (repo PÚBLICO: nada por COPYRIGHT) ===
+# Audio, carátulas y análisis (incluye la letra) NO se publican; se regeneran
+# procesando la URL de cada canción en la pantalla de Preparación.
+data/songs/*
+!data/songs/.gitkeep
+# Rutas heredadas (pre-biblioteca)
+/data/stems/
+/data/download/
+/data/analysis/
+
+# === Binarios propietarios de terceros (no redistribuibles) ===
+assets/bin/
+
+# === Capturas de desarrollo (se conserva la del README: dist_concierto.jpeg) ===
+escena_*.jpeg
+ficha_*.jpeg
+verify*.jpeg
+data/escena_*.jpeg
+data/ficha_*.jpeg
+
+# === Temporales / logs ===
+*.log
+exe_run.*
+.playwright-mcp/
+.DS_Store
+Thumbs.db

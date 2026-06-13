@@ -1,0 +1,15 @@
+# Normaliza finales de línea: LF en el repositorio, conversión por plataforma.
+* text=auto eol=lf
+
+# Los .cmd de Windows deben ir con CRLF.
+*.cmd text eol=crlf
+
+# Binarios (sin conversión ni diff de texto).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.ogg binary
+*.wav binary
+*.mid binary
+*.exe binary

@@ -1,0 +1,66 @@
+[project]
+name = "fuertes-emociones"
+version = "0.1.0"
+description = "Visualizador musical 3D reactivo con estado JSON-LD (especificación: specs.txt)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pywebview>=5.0",
+    "yt-dlp>=2025.1.1",
+    "demucs>=4.0.1",
+    "soundfile>=0.12",
+    "numpy>=1.26",
+    "librosa>=0.10",
+    "rdflib>=7.0",
+    "faster-whisper>=1.0",
+    "curl-cffi>=0.7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pyinstaller>=6.21.0",
+    "pyinstaller-hooks-contrib>=2026.6",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "slow: tests de integración pesados (separación Demucs real); ejecutar con -m slow",
+    "network: tests que requieren conexión a internet",
+]
+addopts = "-m \"not slow and not network\""
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[[tool.mypy.overrides]]
+module = [
+    "webview",
+    "webview.*",
+    "demucs.*",
+    "torch",
+    "torch.*",
+    "yt_dlp",
+    "yt_dlp.*",
+    "soundfile",
+    "librosa",
+    "librosa.*",
+    "scipy",
+    "scipy.*",
+    "faster_whisper",
+    "faster_whisper.*",
+    "curl_cffi",
+    "curl_cffi.*",
+]
+ignore_missing_imports = true
